@@ -1,4 +1,5 @@
 import { createSlice } from '@reduxjs/toolkit';
+import { distanceMeters, LIVE_JUMP_M } from '../common/util/routeGaps';
 
 const { reducer, actions } = createSlice({
   name: 'session',
@@ -40,9 +41,22 @@ const { reducer, actions } = createSlice({
       action.payload.forEach((position) => {
         state.positions[position.deviceId] = position;
         if (liveRoutes !== 'none') {
-          const route = state.history[position.deviceId] || [];
+          let route = state.history[position.deviceId] || [];
           const last = route.at(-1);
-          if (!last || (last[0] !== position.longitude && last[1] !== position.latitude)) {
+          // A record without a fix carries the last known place, not where the
+          // unit is; a jump of more than LIVE_JUMP_M starts a new trail rather
+          // than drawing a straight line across it. See routeGaps.js.
+          if (position.valid === false) {
+            return;
+          }
+          if (
+            last &&
+            distanceMeters({ longitude: last[0], latitude: last[1] }, position) > LIVE_JUMP_M
+          ) {
+            route = [];
+          }
+          const tail = route.at(-1);
+          if (!tail || (tail[0] !== position.longitude && tail[1] !== position.latitude)) {
             state.history[position.deviceId] = [
               ...route.slice(1 - liveRoutesLimit),
               [position.longitude, position.latitude],

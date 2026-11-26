@@ -5,6 +5,7 @@ import { map } from './core/MapView';
 import getSpeedColor from '../common/util/colors';
 import { useAttributePreference } from '../common/util/preferences';
 import { toMapCoordinates } from './core/mapUtil';
+import { routeSegments } from '../common/util/routeGaps';
 
 const MapRoutePath = ({ positions }) => {
   const id = useId();
@@ -68,23 +69,26 @@ const MapRoutePath = ({ positions }) => {
     const minSpeed = positions.map((p) => p.speed).reduce((a, b) => Math.min(a, b), Infinity);
     const maxSpeed = positions.map((p) => p.speed).reduce((a, b) => Math.max(a, b), -Infinity);
     const features = [];
-    for (let i = 0; i < positions.length - 1; i += 1) {
-      features.push({
-        type: 'Feature',
-        geometry: {
-          type: 'LineString',
-          coordinates: [
-            toMapCoordinates(positions[i].longitude, positions[i].latitude),
-            toMapCoordinates(positions[i + 1].longitude, positions[i + 1].latitude),
-          ],
-        },
-        properties: {
-          color: reportColor || getSpeedColor(positions[i + 1].speed, minSpeed, maxSpeed),
-          width: mapLineWidth,
-          opacity: mapLineOpacity,
-        },
-      });
-    }
+    // Stale wake-up fixes dropped and gap jumps left undrawn: see routeGaps.js.
+    routeSegments(positions).forEach((segment) => {
+      for (let i = 0; i < segment.length - 1; i += 1) {
+        features.push({
+          type: 'Feature',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              toMapCoordinates(segment[i].longitude, segment[i].latitude),
+              toMapCoordinates(segment[i + 1].longitude, segment[i + 1].latitude),
+            ],
+          },
+          properties: {
+            color: reportColor || getSpeedColor(segment[i + 1].speed, minSpeed, maxSpeed),
+            width: mapLineWidth,
+            opacity: mapLineOpacity,
+          },
+        });
+      }
+    });
     map.getSource(id)?.setData({
       type: 'FeatureCollection',
       features,
