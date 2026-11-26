@@ -83,3 +83,33 @@ export const routeSegments = (positions) => {
   if (current.length) segments.push(current);
   return segments;
 };
+
+// A run that never left one spot (all fixes within PARKED_RADIUS_M of its first,
+// never faster than PARKED_SPEED_KN) is a unit sitting where it was left.
+export const PARKED_RADIUS_M = 300;
+export const PARKED_SPEED_KN = 3;
+
+const isParked = (segment) =>
+  segment.every(
+    (position) =>
+      distanceMeters(segment[0], position) <= PARKED_RADIUS_M &&
+      (position.speed || 0) <= PARKED_SPEED_KN,
+  );
+
+/**
+ * The positions worth replaying: stale fixes dropped, and parked runs on the
+ * far side of a gap jump trimmed away.
+ *
+ * Ryan, 2026-11-26, on the first version (line gone, but replay still opening
+ * on Gav's home 449 km from the ride): "Not exactly what I had in mind". The
+ * 2-hourly heartbeats at home before the trailer trip are the dead previous
+ * location too. A parked run is only trimmed when some other run in the period
+ * actually moved, so a day the bike never left home still shows where it is.
+ */
+export const trimDeadLocations = (positions) => {
+  const segments = routeSegments(positions);
+  if (segments.length < 2 || segments.every(isParked)) {
+    return segments.flat();
+  }
+  return segments.filter((segment) => !isParked(segment)).flat();
+};

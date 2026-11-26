@@ -11,7 +11,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import MapView from '../map/core/MapView';
 import MapRoutePath from '../map/MapRoutePath';
-import { dropStaleFixes } from '../common/util/routeGaps';
+import { trimDeadLocations } from '../common/util/routeGaps';
 import MapRoutePoints from '../map/MapRoutePoints';
 import MapPositions from '../map/MapPositions';
 import { formatTime } from '../common/util/formatter';
@@ -157,9 +157,10 @@ const ReplayPage = () => {
       try {
         const response = await fetchOrThrow(`/api/positions?${query.toString()}`);
         setIndex(0);
-        // Wake-up records still at the previous place are skipped, so the
-        // marker does not jump back there (routeGaps.js).
-        const positions = dropStaleFixes(await response.json());
+        // Wake-up records still at the previous place, and parked runs left
+        // behind by a long unrecorded move, are trimmed (routeGaps.js), so the
+        // replay and its camera open where the unit actually went.
+        const positions = trimDeadLocations(await response.json());
         setPositions(positions);
         if (!positions.length) {
           throw Error(t('sharedNoData'));
