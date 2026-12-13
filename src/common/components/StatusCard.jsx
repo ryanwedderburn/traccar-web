@@ -39,6 +39,7 @@ import useTools from '../util/useTools';
 import { useCatch, useCatchCallback } from '../../reactHelper';
 import { useAttributePreference } from '../util/preferences';
 import useKiosk from '../util/useKiosk';
+import useAppView from '../util/useAppView';
 import useEquipmentUi from '../util/useEquipmentUi';
 import EquipmentGauges from './EquipmentGauges';
 import TimingRows from './TimingRows';
@@ -49,14 +50,26 @@ import { speedFromKnots, speedUnitString } from '../util/converter';
 import { unitTypeOf } from '../util/deviceRoles';
 
 const CARD_WIDTH = 330;
+// Inside the phone app: the app's panel overlaps the bottom 14 px of the map, and the card
+// keeps this much clear above and below itself.
+const APP_VIEW_BOTTOM = 24;
+const APP_VIEW_TOP = 12;
 
-const useStyles = makeStyles()((theme, { desktopPadding }) => ({
+const useStyles = makeStyles()((theme, { desktopPadding, appView }) => ({
   card: {
     pointerEvents: 'auto',
     // OURS: a little wider than stock (288) so three headline tiles fit.
     width: `min(${CARD_WIDTH}px, calc(100vw - 24px))`,
     borderRadius: theme.shape.borderRadius,
     overflow: 'hidden',
+    /* INSIDE THE PHONE APP (useAppView) the page is only as tall as the map the app leaves
+       above its own panel, so the card never grows past it: it scrolls inside itself, with
+       its name and close button held at the top and its actions at the bottom. */
+    ...(appView && {
+      maxHeight: `calc(100dvh - ${APP_VIEW_BOTTOM + APP_VIEW_TOP}px)`,
+      overflowY: 'auto',
+      overscrollBehavior: 'contain',
+    }),
   },
   /* ---- OURS: the card redesign (Ryan, 2026-10-30: "The text is bland. We can make it more
      visually appealing"; mock-up approved the same day). Status first, three headline tiles,
@@ -70,6 +83,12 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => ({
     padding: theme.spacing(1.25, 1, 1.25, 1.5),
     borderBottom: `1px solid ${theme.palette.divider}`,
     cursor: 'move',
+    ...(appView && {
+      position: 'sticky',
+      top: 0,
+      zIndex: 1,
+      background: theme.palette.background.paper,
+    }),
   },
   avatar: {
     width: 38,
@@ -260,6 +279,8 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => ({
     borderTop: `1px solid ${theme.palette.divider}`,
     maxHeight: theme.dimensions.cardContentMaxHeight,
     overflow: 'auto',
+    // One scroll, the card's own, not a second one inside it.
+    ...(appView && { maxHeight: 'none', overflow: 'visible' }),
   },
   icon: {
     width: '25px',
@@ -285,6 +306,12 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => ({
     justifyContent: 'space-between',
     borderTop: `1px solid ${theme.palette.divider}`,
     padding: theme.spacing(0.5, 0.75),
+    ...(appView && {
+      position: 'sticky',
+      bottom: 0,
+      zIndex: 1,
+      background: theme.palette.background.paper,
+    }),
   },
   root: {
     pointerEvents: 'none',
@@ -299,22 +326,29 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => ({
       left: '50%',
       bottom: `calc(${theme.spacing(3)} + ${theme.dimensions.bottomBarHeight}px)`,
     },
+    // No bottom bar inside the phone app; clear of the app panel's rounded top edge instead.
+    ...(appView && {
+      [theme.breakpoints.up('md')]: { left: '50%', bottom: APP_VIEW_BOTTOM },
+      [theme.breakpoints.down('md')]: { left: '50%', bottom: APP_VIEW_BOTTOM },
+    }),
     transform: 'translateX(-50%)',
   },
 }));
 
 const StatusRow = ({ name, content }) => {
   const { classes } = useStyles({ desktopPadding: 0 });
+  // The app's rows are 15 px; inside the app the card's are too.
+  const variant = useAppView() ? 'body1' : 'body2';
 
   return (
     <TableRow>
       <TableCell className={classes.cell}>
-        <Typography variant="body2" className={classes.rowName}>
+        <Typography variant={variant} className={classes.rowName}>
           {name}
         </Typography>
       </TableCell>
       <TableCell className={classes.cell}>
-        <Typography variant="body2" component="div" className={classes.rowValue}>
+        <Typography variant={variant} component="div" className={classes.rowValue}>
           {content}
         </Typography>
       </TableCell>
@@ -694,8 +728,10 @@ const StatusCard = ({
   onClose,
   disableActions,
   desktopPadding = 0,
+  // The map inside the phone app (useAppView). Only the main map passes it.
+  appView = false,
 }) => {
-  const { classes, cx, theme } = useStyles({ desktopPadding });
+  const { classes, cx, theme } = useStyles({ desktopPadding, appView: Boolean(appView) });
   const speedUnit = useAttributePreference('speedUnit');
   const followUi = useFollowUi();
   const followed = useSelector((state) => state.follow.deviceId === deviceId);

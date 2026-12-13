@@ -27,6 +27,7 @@ import useRouteFilter from '../common/util/useRouteFilter';
 import useEventDays from '../common/util/useEventDays';
 import useTools from '../common/util/useTools';
 import RaceOpsPane from './RaceOpsPane';
+import useAppView from '../common/util/useAppView';
 
 const MainMap = lazy(() => import('./MainMap'));
 
@@ -114,6 +115,8 @@ const MainPage = () => {
   const theme = useTheme();
 
   const desktop = useMediaQuery(theme.breakpoints.up('md'));
+  // The map inside the WLAB Track app: no search row, no list, no bottom bar (useAppView).
+  const appView = useAppView();
   const raceOps = useTools().some((tool) => tool.id === 'race-ops');
 
   const mapOnSelect = useAttributePreference('mapOnSelect', true);
@@ -150,7 +153,8 @@ const MainPage = () => {
   const eventUi = useEventUi();
   // Favourites chrome is separately grantable ("ui.favourites") - the
   // route filter and the ?follow= deep link below stay strictly eventUi.
-  const favouritesUi = useFavouritesUi();
+  // Off inside the phone app: its controls are hidden there, so nothing they set may filter.
+  const favouritesUi = useFavouritesUi() && !appView;
 
   const { favourites, stored: storedFavourites, isFavourite, toggleFavourite } = useFavourites();
   // Kiosk prefers Favourites; everyone else prefers All. It is a preference
@@ -373,13 +377,16 @@ const MainPage = () => {
 
   return (
     <div className={classes.root}>
-      {desktop && (
+      {(desktop || appView) && (
         <Suspense fallback={null}>
           <MainMap {...mapProps} />
         </Suspense>
       )}
-      <div className={classes.sidebar}>
-        {/*
+      {/* Inside the phone app the sidebar is left out whole: the search row, the Favourites
+          and All toggles, the list and the bottom bar. The app has its own. */}
+      {!appView && (
+        <div className={classes.sidebar}>
+          {/*
           Header order is deliberate, and it is grouped by what each control
           acts on rather than by what it is.
 
@@ -399,80 +406,81 @@ const MainPage = () => {
           found them; the same argument applies to knowing which set you are
           looking at.
         */}
-        <Paper square elevation={3} className={classes.header}>
-          {eventUi && (
-            <RouteFilter
-              filter={effectiveRouteFilter}
-              setFilter={setRouteFilter}
-              eventDays={eventDays}
+          <Paper square elevation={3} className={classes.header}>
+            {eventUi && (
+              <RouteFilter
+                filter={effectiveRouteFilter}
+                setFilter={setRouteFilter}
+                eventDays={eventDays}
+              />
+            )}
+            <MainToolbar
+              filteredDevices={filteredDevices}
+              devicesOpen={devicesOpen}
+              setDevicesOpen={setDevicesOpen}
+              keyword={keyword}
+              setKeyword={setKeyword}
+              filter={filter}
+              setFilter={setFilter}
+              filterSort={filterSort}
+              setFilterSort={setFilterSort}
+              filterMap={filterMap}
+              setFilterMap={setFilterMap}
             />
-          )}
-          <MainToolbar
-            filteredDevices={filteredDevices}
-            devicesOpen={devicesOpen}
-            setDevicesOpen={setDevicesOpen}
-            keyword={keyword}
-            setKeyword={setKeyword}
-            filter={filter}
-            setFilter={setFilter}
-            filterSort={filterSort}
-            setFilterSort={setFilterSort}
-            filterMap={filterMap}
-            setFilterMap={setFilterMap}
-          />
-          {favouritesUi && (
-            <DeviceListControls
-              mode={effectiveMode}
-              setMode={setListMode}
-              // What the All list actually holds - the class filter and a search
-              // both narrow it, and "All (666)" over a list of Gold riders reads
-              // as the filter not working. 2026-10-01.
-              totalCount={
-                effectiveMode === 'all' ? filteredDevices.length : Object.keys(devices).length
-              }
-              favouriteCount={favourites.length}
-              mapFavouritesOnly={mapFavouritesOnly}
-              setMapFavouritesOnly={setMapFavouritesOnly}
-              kiosk={kiosk}
-            />
-          )}
-        </Paper>
-        <div className={classes.middle}>
-          {!desktop && (
-            /* Tapping the exposed strip closes the list. It is only reachable
+            {favouritesUi && (
+              <DeviceListControls
+                mode={effectiveMode}
+                setMode={setListMode}
+                // What the All list actually holds - the class filter and a search
+                // both narrow it, and "All (666)" over a list of Gold riders reads
+                // as the filter not working. 2026-10-01.
+                totalCount={
+                  effectiveMode === 'all' ? filteredDevices.length : Object.keys(devices).length
+                }
+                favouriteCount={favourites.length}
+                mapFavouritesOnly={mapFavouritesOnly}
+                setMapFavouritesOnly={setMapFavouritesOnly}
+                kiosk={kiosk}
+              />
+            )}
+          </Paper>
+          <div className={classes.middle}>
+            {!desktop && (
+              /* Tapping the exposed strip closes the list. It is only reachable
                while the list is open, because otherwise the Paper covers
                everything except that strip - and with the list shut this is a
                no-op, so a normal map tap costs nothing. */
-            <div
-              className={`${classes.contentMap}${devicesOpen ? ` ${classes.mapControlsHidden}` : ''}`}
-              onClick={() => devicesOpen && setDevicesOpen(false)}
+              <div
+                className={`${classes.contentMap}${devicesOpen ? ` ${classes.mapControlsHidden}` : ''}`}
+                onClick={() => devicesOpen && setDevicesOpen(false)}
+              >
+                <Suspense fallback={null}>
+                  <MainMap {...mapProps} />
+                </Suspense>
+              </div>
+            )}
+            <Paper
+              square
+              className={classes.contentList}
+              style={devicesOpen ? {} : { visibility: 'hidden' }}
             >
-              <Suspense fallback={null}>
-                <MainMap {...mapProps} />
-              </Suspense>
-            </div>
-          )}
-          <Paper
-            square
-            className={classes.contentList}
-            style={devicesOpen ? {} : { visibility: 'hidden' }}
-          >
-            <div className={classes.listWrapper}>
-              <DeviceList devices={filteredDevices} />
-            </div>
-          </Paper>
-        </div>
-        {desktop && (
-          <div className={classes.footer}>
-            {/*
+              <div className={classes.listWrapper}>
+                <DeviceList devices={filteredDevices} />
+              </div>
+            </Paper>
+          </div>
+          {desktop && (
+            <div className={classes.footer}>
+              {/*
               The filter is passed rather than read from localStorage inside
               BottomMenu: usePersistedState instances do not notify each other,
               so a second reader would show the previous event until remount.
             */}
-            <BottomMenu routeFilter={activeRouteFilter} />
-          </div>
-        )}
-      </div>
+              <BottomMenu routeFilter={activeRouteFilter} />
+            </div>
+          )}
+        </div>
+      )}
       {/*
         Mounted here rather than in App.jsx. A spectator account is readonly
         with reports disabled, so the bottom bar is Map, POI and Logout - they
@@ -498,7 +506,8 @@ const MainPage = () => {
           position={selectedPosition}
           competitor={pairing[selectedDeviceId]}
           onClose={() => dispatch(devicesActions.selectId(null))}
-          desktopPadding={theme.dimensions.drawerWidthDesktop}
+          desktopPadding={appView ? '0px' : theme.dimensions.drawerWidthDesktop}
+          appView={appView}
         />
       )}
     </div>
