@@ -89,6 +89,8 @@ const useStyles = makeStyles()((theme) => ({
     flexBasis: '100%',
     flexWrap: 'wrap',
   },
+  // 13 Dec 2026: the selected one is filled in the text colour, as the WLAB Track app's
+  // chips are; the team colour is kept for the one main button on a screen. Before that:
   // Selected classes carry the account's brand colour rather than MUI's grey
   // "selected" wash. On a phone in daylight the default is barely a state
   // change at all, and which classes are showing is the single most consequential
@@ -99,10 +101,10 @@ const useStyles = makeStyles()((theme) => ({
     padding: theme.spacing(0.25, 1),
     textTransform: 'capitalize',
     '&.Mui-selected': {
-      backgroundColor: theme.palette.primary.main,
-      color: theme.palette.primary.contrastText,
+      backgroundColor: theme.palette.text.primary,
+      color: theme.palette.background.default,
       '&:hover': {
-        backgroundColor: theme.palette.primary.dark,
+        backgroundColor: theme.palette.text.primary,
       },
     },
   },

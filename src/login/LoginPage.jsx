@@ -386,6 +386,7 @@ const LoginPage = () => {
             }}
             variant="contained"
             color="primary"
+            size="large"
           >
             {t('loginLive')}
           </Button>
@@ -454,8 +455,11 @@ const LoginPage = () => {
             <Button
               onClick={handlePasswordLogin}
               type="submit"
-              variant="contained"
-              color="secondary"
+              /* One filled button on a screen, as in the app: watching live where this host
+                 offers it (most people arriving there have no login), otherwise signing in. */
+              variant={liveEnabled && !liveDisabled ? 'outlined' : 'contained'}
+              color="primary"
+              size="large"
               disabled={!email || !password || (codeEnabled && !code)}
             >
               {t('loginLogin')}

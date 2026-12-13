@@ -39,6 +39,7 @@ import useTools from '../util/useTools';
 import { useCatch, useCatchCallback } from '../../reactHelper';
 import { useAttributePreference } from '../util/preferences';
 import useKiosk from '../util/useKiosk';
+import useAppView from '../util/useAppView';
 import useEquipmentUi from '../util/useEquipmentUi';
 import EquipmentGauges from './EquipmentGauges';
 import TimingRows from './TimingRows';
@@ -49,28 +50,45 @@ import { speedFromKnots, speedUnitString } from '../util/converter';
 import { unitTypeOf } from '../util/deviceRoles';
 
 const CARD_WIDTH = 330;
-const DISPLAY_FONT = '"Oswald", "Arial Narrow", sans-serif';
+// Inside the phone app: the app's panel overlaps the bottom 14 px of the map, and the card
+// keeps this much clear above and below itself.
+const APP_VIEW_BOTTOM = 24;
+const APP_VIEW_TOP = 12;
 
-const useStyles = makeStyles()((theme, { desktopPadding }) => ({
+const useStyles = makeStyles()((theme, { desktopPadding, appView }) => ({
   card: {
     pointerEvents: 'auto',
     // OURS: a little wider than stock (288) so three headline tiles fit.
     width: `min(${CARD_WIDTH}px, calc(100vw - 24px))`,
-    borderRadius: 14,
+    borderRadius: theme.shape.borderRadius,
     overflow: 'hidden',
+    /* INSIDE THE PHONE APP (useAppView) the page is only as tall as the map the app leaves
+       above its own panel, so the card never grows past it: it scrolls inside itself, with
+       its name and close button held at the top and its actions at the bottom. */
+    ...(appView && {
+      maxHeight: `calc(100dvh - ${APP_VIEW_BOTTOM + APP_VIEW_TOP}px)`,
+      overflowY: 'auto',
+      overscrollBehavior: 'contain',
+    }),
   },
   /* ---- OURS: the card redesign (Ryan, 2026-10-30: "The text is bland. We can make it more
      visually appealing"; mock-up approved the same day). Status first, three headline tiles,
-     course progress as a bar, then the remaining details. Same data as before. */
+     course progress as a bar, then the remaining details. Same data as before.
+     13 Dec 2026: the same layout in the WLAB Track app's look (common/theme/app.js) - the card's
+     own surface, hairlines, the app's type, and the team colour kept for the number badge. */
   hero: {
     display: 'flex',
     alignItems: 'center',
     gap: theme.spacing(1.25),
     padding: theme.spacing(1.25, 1, 1.25, 1.5),
-    background: '#1B1A18',
-    color: '#fff',
-    borderBottom: `3px solid ${theme.palette.primary.main}`,
+    borderBottom: `1px solid ${theme.palette.divider}`,
     cursor: 'move',
+    ...(appView && {
+      position: 'sticky',
+      top: 0,
+      zIndex: 1,
+      background: theme.palette.background.paper,
+    }),
   },
   avatar: {
     width: 38,
@@ -89,32 +107,29 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => ({
   avatarNumber: {
     background: theme.palette.primary.main,
     color: theme.palette.primary.contrastText,
-    fontFamily: DISPLAY_FONT,
     fontWeight: 600,
-    fontSize: 16,
+    fontSize: 14,
   },
   who: { minWidth: 0, flex: 1 },
   whoName: {
     display: 'block',
-    fontFamily: DISPLAY_FONT,
     fontWeight: 600,
     fontSize: 17,
-    lineHeight: 1.1,
-    letterSpacing: '0.03em',
-    textTransform: 'uppercase',
+    lineHeight: 1.25,
+    letterSpacing: '-0.2px',
     whiteSpace: 'nowrap',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
   },
   whoSub: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,.72)',
+    fontSize: 13,
+    color: theme.palette.text.secondary,
     display: 'block',
     whiteSpace: 'nowrap',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
   },
-  close: { color: 'rgba(255,255,255,.75)' },
+  close: { color: theme.palette.text.secondary },
   statusLine: {
     display: 'flex',
     alignItems: 'center',
@@ -127,14 +142,14 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => ({
     alignItems: 'center',
     gap: 6,
     fontWeight: 600,
-    fontSize: 12,
-    padding: '3px 9px',
+    fontSize: 13,
+    padding: '3px 10px',
     borderRadius: 99,
-    background: theme.palette.action.hover,
+    border: `1px solid ${theme.palette.divider}`,
     color: theme.palette.text.primary,
     '& i': { width: 8, height: 8, borderRadius: '50%', flex: 'none' },
   },
-  age: { fontSize: 12, color: theme.palette.text.secondary, whiteSpace: 'nowrap' },
+  age: { fontSize: 13, color: theme.palette.text.secondary, whiteSpace: 'nowrap' },
   tiles: {
     display: 'grid',
     gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
@@ -142,37 +157,36 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => ({
     padding: theme.spacing(1.25, 1.75),
   },
   tile: {
-    background: theme.palette.action.hover,
-    borderRadius: 10,
+    background: theme.palette.background.default,
+    border: `1px solid ${theme.palette.divider}`,
+    borderRadius: theme.shape.borderRadius,
     padding: theme.spacing(0.75, 1.25),
     minWidth: 0,
   },
   tileWarn: { background: alpha(theme.palette.warning.main, 0.16) },
   tileBad: { background: alpha(theme.palette.error.main, 0.14) },
   tileKey: {
-    fontSize: 11,
-    fontWeight: 600,
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase',
+    fontSize: 13,
     color: theme.palette.text.secondary,
     whiteSpace: 'nowrap',
   },
   tileValue: {
-    fontFamily: DISPLAY_FONT,
-    fontWeight: 500,
-    fontSize: 25,
-    lineHeight: 1.05,
+    fontWeight: 600,
+    fontSize: 20,
+    lineHeight: 1.2,
+    letterSpacing: '-0.2px',
     fontVariantNumeric: 'tabular-nums',
     whiteSpace: 'nowrap',
     '& small': {
-      fontFamily: theme.typography.fontFamily,
-      fontSize: 12,
+      fontSize: 13,
+      fontWeight: 400,
+      letterSpacing: 0,
       color: theme.palette.text.secondary,
       marginLeft: 2,
     },
   },
   tileSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: theme.palette.text.secondary,
     whiteSpace: 'nowrap',
     overflow: 'hidden',
@@ -191,7 +205,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => ({
   progressTop: {
     display: 'flex',
     justifyContent: 'space-between',
-    fontSize: 12,
+    fontSize: 13,
     color: theme.palette.text.secondary,
     marginBottom: 5,
     '& b': { color: theme.palette.text.primary, fontWeight: 600 },
@@ -208,7 +222,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => ({
       top: 0,
       bottom: 0,
       borderRadius: 99,
-      background: theme.palette.primary.main,
+      background: theme.palette.text.primary,
     },
     '& > u': {
       position: 'absolute',
@@ -222,15 +236,14 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => ({
     display: 'flex',
     justifyContent: 'space-between',
     gap: 8,
-    fontSize: 12,
+    fontSize: 13,
     marginTop: 5,
     '& span': { color: theme.palette.text.secondary },
   },
-  more: { padding: theme.spacing(0.5, 1.75, 1), fontSize: 12 },
+  more: { padding: theme.spacing(0.5, 1.75, 1), fontSize: 13 },
   actionLabel: {
     display: 'block',
-    fontSize: 11,
-    fontWeight: 600,
+    fontSize: 12,
     lineHeight: 1,
     marginTop: 4,
     whiteSpace: 'nowrap',
@@ -244,7 +257,7 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => ({
     '& svg': { fontSize: 22 },
     '&:hover': { background: theme.palette.action.hover, color: theme.palette.text.primary },
     '&.Mui-disabled': { opacity: 0.4 },
-    '&[data-active="true"]': { color: theme.palette.primary.main },
+    '&[data-active="true"]': { color: theme.palette.text.primary, fontWeight: 600 },
   },
   header: {
     display: 'flex',
@@ -266,6 +279,8 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => ({
     borderTop: `1px solid ${theme.palette.divider}`,
     maxHeight: theme.dimensions.cardContentMaxHeight,
     overflow: 'auto',
+    // One scroll, the card's own, not a second one inside it.
+    ...(appView && { maxHeight: 'none', overflow: 'visible' }),
   },
   icon: {
     width: '25px',
@@ -284,13 +299,19 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => ({
   cell: {
     borderBottom: 'none',
   },
-  // OURS: detail rows read as label (quiet) and value (strong, right-aligned).
-  rowName: { color: theme.palette.text.secondary },
-  rowValue: { fontWeight: 600, textAlign: 'right' },
+  // OURS: detail rows as the app's rows: what it is on the left, its value quiet on the right.
+  rowName: { color: theme.palette.text.primary },
+  rowValue: { color: theme.palette.text.secondary, textAlign: 'right' },
   actions: {
     justifyContent: 'space-between',
     borderTop: `1px solid ${theme.palette.divider}`,
     padding: theme.spacing(0.5, 0.75),
+    ...(appView && {
+      position: 'sticky',
+      bottom: 0,
+      zIndex: 1,
+      background: theme.palette.background.paper,
+    }),
   },
   root: {
     pointerEvents: 'none',
@@ -305,22 +326,29 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => ({
       left: '50%',
       bottom: `calc(${theme.spacing(3)} + ${theme.dimensions.bottomBarHeight}px)`,
     },
+    // No bottom bar inside the phone app; clear of the app panel's rounded top edge instead.
+    ...(appView && {
+      [theme.breakpoints.up('md')]: { left: '50%', bottom: APP_VIEW_BOTTOM },
+      [theme.breakpoints.down('md')]: { left: '50%', bottom: APP_VIEW_BOTTOM },
+    }),
     transform: 'translateX(-50%)',
   },
 }));
 
 const StatusRow = ({ name, content }) => {
   const { classes } = useStyles({ desktopPadding: 0 });
+  // The app's rows are 15 px; inside the app the card's are too.
+  const variant = useAppView() ? 'body1' : 'body2';
 
   return (
     <TableRow>
       <TableCell className={classes.cell}>
-        <Typography variant="body2" className={classes.rowName}>
+        <Typography variant={variant} className={classes.rowName}>
           {name}
         </Typography>
       </TableCell>
       <TableCell className={classes.cell}>
-        <Typography variant="body2" component="div" className={classes.rowValue}>
+        <Typography variant={variant} component="div" className={classes.rowValue}>
           {content}
         </Typography>
       </TableCell>
@@ -700,8 +728,10 @@ const StatusCard = ({
   onClose,
   disableActions,
   desktopPadding = 0,
+  // The map inside the phone app (useAppView). Only the main map passes it.
+  appView = false,
 }) => {
-  const { classes, cx, theme } = useStyles({ desktopPadding });
+  const { classes, cx, theme } = useStyles({ desktopPadding, appView: Boolean(appView) });
   const speedUnit = useAttributePreference('speedUnit');
   const followUi = useFollowUi();
   const followed = useSelector((state) => state.follow.deviceId === deviceId);
@@ -995,7 +1025,7 @@ const StatusCard = ({
         )}
         {!shareDisabled && !user.temporary && !appScoped && (
           <MenuItem onClick={() => navigate(`/settings/device/${deviceId}/share`)}>
-            <Typography color="secondary">{t('sharedShare')}</Typography>
+            {t('sharedShare')}
           </MenuItem>
         )}
         {!appScoped && (
@@ -1014,7 +1044,7 @@ const StatusCard = ({
             }}
             disabled={disableActions || deviceReadonly}
           >
-            <Typography color="error">{t('sharedRemove')}</Typography>
+            {t('sharedRemove')}
           </MenuItem>
         )}
       </Menu>

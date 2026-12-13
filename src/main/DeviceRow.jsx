@@ -199,7 +199,9 @@ const DeviceRow = ({ devices, competitors, index, style }) => {
             {' • '}
           </>
         )}
-        <span className={classes[colorKey]}>{status}</span>
+        {/* Green means reporting, as in the app; anything else is quiet, and the words say
+            which. Red is kept for SOS (13 Dec 2026). The map's markers are unchanged. */}
+        <span className={classes[colorKey === 'error' ? 'neutral' : colorKey]}>{status}</span>
       </>
     );
   };

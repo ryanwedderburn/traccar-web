@@ -7,10 +7,9 @@ body {
   padding: 0;
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    background: black;
-  }
+/* Before the app has loaded: the WLAB Track app's background (src/common/theme/app.js). */
+body {
+  background: #0F1012;
 }
 
 .root {

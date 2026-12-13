@@ -13,6 +13,7 @@ import MapCoverage from '../map/MapCoverage';
 import MapCurrentLocation from '../map/MapCurrentLocation';
 import PoiMap from '../map/main/PoiMap';
 import MapPadding from '../map/MapPadding';
+import useAppView from '../common/util/useAppView';
 import { devicesActions } from '../store';
 import MapDefaultCamera from '../map/main/MapDefaultCamera';
 import MapLiveRoutes from '../map/main/MapLiveRoutes';
@@ -46,6 +47,8 @@ const MainMap = ({
   const dispatch = useDispatch();
 
   const desktop = useMediaQuery(theme.breakpoints.up('md'));
+  // Inside the phone app there is no sidebar to keep the map clear of.
+  const appView = useAppView();
 
   const eventsAvailable = useSelector((state) => !!state.events.items.length);
 
@@ -120,7 +123,7 @@ const MainMap = ({
       <MapScale />
       <MapCurrentLocation />
       <MapGeocoder />
-      {desktop && (
+      {desktop && !appView && (
         <MapPadding
           start={
             parseInt(theme.dimensions.drawerWidthDesktop, 10) + parseInt(theme.spacing(1.5), 10)

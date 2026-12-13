@@ -41,6 +41,8 @@ const useStyles = makeStyles()((theme) => ({
     flex: 1,
     minWidth: 0,
   },
+  // 13 Dec 2026: the selected one is filled in the text colour, as the WLAB Track app's
+  // chips are; the team colour is kept for the one main button on a screen. Before that:
   // The selected tab carries the account's brand colour, matching the class
   // toggles above it. MUI's default selected state is a grey wash a shade off
   // the unselected one, which on a phone in daylight is not a state change at
@@ -54,10 +56,10 @@ const useStyles = makeStyles()((theme) => ({
     textTransform: 'none',
     whiteSpace: 'nowrap',
     '&.Mui-selected': {
-      backgroundColor: theme.palette.primary.main,
-      color: theme.palette.primary.contrastText,
+      backgroundColor: theme.palette.text.primary,
+      color: theme.palette.background.default,
       '&:hover': {
-        backgroundColor: theme.palette.primary.dark,
+        backgroundColor: theme.palette.text.primary,
       },
     },
   },
