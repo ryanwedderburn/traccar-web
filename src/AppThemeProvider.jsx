@@ -1,5 +1,5 @@
 import { useSelector } from 'react-redux';
-import { ThemeProvider, useMediaQuery } from '@mui/material';
+import { ThemeProvider } from '@mui/material';
 import { CacheProvider } from '@emotion/react';
 import createCache from '@emotion/cache';
 import { prefixer } from 'stylis';
@@ -26,13 +26,12 @@ const AppThemeProvider = ({ children }) => {
   const user = useSelector((state) => state.session.user);
   const { direction } = useLocalization();
 
-  // Most specific wins: account, then server, then the OS preference. An event
-  // brand that only works on a dark map should not be at the mercy of whichever
-  // way the spectator's phone happens to be set.
+  // Most specific wins: account, then server. With neither, dark: it is the WLAB Track app's
+  // look, and the app applies the same rule to a host (AppBranding.java), so the map inside the
+  // app and the app around it always agree. A host that wants light sets "darkMode": false.
   const userDarkMode = user?.attributes?.darkMode;
   const serverDarkMode = server?.attributes?.darkMode;
-  const preferDarkMode = useMediaQuery('(prefers-color-scheme: dark)');
-  let darkMode = preferDarkMode;
+  let darkMode = true;
   if (userDarkMode !== undefined) {
     darkMode = userDarkMode;
   } else if (serverDarkMode !== undefined) {

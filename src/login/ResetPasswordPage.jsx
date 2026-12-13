@@ -20,10 +20,8 @@ const useStyles = makeStyles()((theme) => ({
     alignItems: 'center',
   },
   title: {
-    fontSize: theme.spacing(3),
-    fontWeight: 500,
+    ...theme.typography.h6,
     marginLeft: theme.spacing(1),
-    textTransform: 'uppercase',
   },
 }));
 
@@ -64,9 +62,7 @@ const ResetPasswordPage = () => {
           <IconButton color="primary" onClick={() => navigate('/login')}>
             <BackIcon />
           </IconButton>
-          <Typography className={classes.title} color="primary">
-            {t('loginReset')}
-          </Typography>
+          <Typography className={classes.title}>{t('loginReset')}</Typography>
         </div>
         {!token ? (
           <TextField
@@ -91,7 +87,8 @@ const ResetPasswordPage = () => {
         )}
         <Button
           variant="contained"
-          color="secondary"
+          color="primary"
+          size="large"
           type="submit"
           onClick={handleSubmit}
           disabled={!/(.+)@(.+)\.(.{2,})/.test(email) && !password}

@@ -22,10 +22,8 @@ const useStyles = makeStyles()((theme) => ({
     alignItems: 'center',
   },
   title: {
-    fontSize: theme.spacing(3),
-    fontWeight: 500,
+    ...theme.typography.h6,
     marginLeft: theme.spacing(1),
-    textTransform: 'uppercase',
   },
 }));
 
@@ -73,9 +71,7 @@ const RegisterPage = () => {
               <BackIcon />
             </IconButton>
           )}
-          <Typography className={classes.title} color="primary">
-            {t('loginRegister')}
-          </Typography>
+          <Typography className={classes.title}>{t('loginRegister')}</Typography>
         </div>
         <TextField
           required
@@ -117,7 +113,8 @@ const RegisterPage = () => {
         )}
         <Button
           variant="contained"
-          color="secondary"
+          color="primary"
+          size="large"
           onClick={handleSubmit}
           type="submit"
           disabled={!name || !password || !(server.newServer || /(.+)@(.+)\.(.{2,})/.test(email))}

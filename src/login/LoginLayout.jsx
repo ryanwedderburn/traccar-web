@@ -28,7 +28,13 @@ const useStyles = makeStyles()((theme) => ({
     justifyContent: 'center',
     alignItems: 'center',
     flex: 1,
-    boxShadow: '-2px 0px 16px rgba(0, 0, 0, 0.25)',
+    // The sign-in screen is the app's: the page's own background, with the boxes on it.
+    background: theme.palette.background.default,
+    border: 'none',
+    borderLeft: `1px solid ${theme.palette.divider}`,
+    [theme.breakpoints.down('sm')]: {
+      borderLeft: 'none',
+    },
     [theme.breakpoints.up('lg')]: {
       padding: theme.spacing(0, 25, 0, 0),
     },
@@ -37,6 +43,13 @@ const useStyles = makeStyles()((theme) => ({
     maxWidth: theme.spacing(52),
     padding: theme.spacing(5),
     width: '100%',
+    // Text boxes as tall as the app's, 50 px.
+    '& .MuiInputBase-root': {
+      minHeight: 50,
+    },
+    '& .MuiInputLabel-root:not(.MuiInputLabel-shrink)': {
+      transform: 'translate(14px, 13px) scale(1)',
+    },
   },
 }));
 
@@ -48,10 +61,10 @@ const LoginLayout = ({ children }) => {
     <main className={classes.root}>
       <div className={classes.sidebar}>
         {!useMediaQuery(theme.breakpoints.down('lg')) && (
-          <LogoImage color={theme.palette.secondary.contrastText} />
+          <LogoImage color={theme.palette.sidebar.contrastText} />
         )}
       </div>
-      <Paper className={classes.paper}>
+      <Paper square elevation={0} className={classes.paper}>
         <form className={classes.form}>{children}</form>
       </Paper>
     </main>
