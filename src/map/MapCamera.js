@@ -3,7 +3,8 @@ import maplibregl from 'maplibre-gl';
 import { map } from './core/MapView';
 import { toMapCoordinates } from './core/mapUtil';
 
-const MapCamera = ({ latitude, longitude, positions, coordinates }) => {
+// OURS: `padding` (CSS pixels, a number or one per side) replaces the stock tenth of the canvas.
+const MapCamera = ({ latitude, longitude, positions, coordinates, padding }) => {
   useEffect(() => {
     if (coordinates || positions) {
       const coords = coordinates
@@ -16,7 +17,7 @@ const MapCamera = ({ latitude, longitude, positions, coordinates }) => {
         );
         const canvas = map.getCanvas();
         map.fitBounds(bounds, {
-          padding: Math.min(canvas.width, canvas.height) * 0.1,
+          padding: padding ?? Math.min(canvas.width, canvas.height) * 0.1,
           duration: 0,
         });
       }
@@ -26,7 +27,7 @@ const MapCamera = ({ latitude, longitude, positions, coordinates }) => {
         zoom: Math.max(map.getZoom(), 10),
       });
     }
-  }, [latitude, longitude, positions, coordinates]);
+  }, [latitude, longitude, positions, coordinates, padding]);
 
   return null;
 };

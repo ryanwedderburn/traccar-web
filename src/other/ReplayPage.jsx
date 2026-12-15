@@ -28,6 +28,11 @@ import MapOverlay from '../map/overlay/MapOverlay';
 import ReplayObdCard from './ReplayObdCard';
 import useAppView from '../common/util/useAppView';
 
+/* OURS: the app's strip, and the room the camera leaves for it and for the map's own buttons on
+   the right, in CSS pixels. */
+const APP_STRIP_HEIGHT = 44;
+const APP_ROUTE_PADDING = { top: 28, left: 28, right: 64, bottom: APP_STRIP_HEIGHT + 8 + 28 };
+
 const useStyles = makeStyles()((theme) => ({
   root: {
     height: '100%',
@@ -57,7 +62,13 @@ const useStyles = makeStyles()((theme) => ({
     right: 0,
     bottom: 0,
     margin: theme.spacing(1),
-    padding: theme.spacing(0.5, 2, 0.5),
+    padding: theme.spacing(0, 1.5),
+    // One row: play, the slider, the time. The map is small in the app, so the strip is thin
+    // and the route is framed above it (APP_STRIP_CLEARANCE).
+    height: APP_STRIP_HEIGHT,
+    display: 'flex',
+    alignItems: 'center',
+    gap: theme.spacing(1.5),
   },
   appNote: {
     position: 'fixed',
@@ -222,43 +233,28 @@ const ReplayPage = () => {
         )}
       </MapView>
       <MapScale />
-      <MapCamera positions={positions} />
+      <MapCamera positions={positions} padding={appView ? APP_ROUTE_PADDING : undefined} />
       {appView && loaded && (
         <Paper className={classes.appStrip} elevation={3}>
+          <IconButton
+            edge="start"
+            aria-label={playing ? 'Pause' : 'Play the route'}
+            onClick={() => setPlaying(!playing)}
+            disabled={index >= positions.length - 1}
+          >
+            {playing ? <PauseIcon /> : <PlayArrowIcon />}
+          </IconButton>
           <Slider
             className={classes.slider}
+            size="small"
+            aria-label="Along the route"
             max={positions.length - 1}
-            step={null}
-            marks={positions.map((_, index) => ({ value: index }))}
             value={index}
             onChange={(_, index) => setIndex(index)}
           />
-          <div className={classes.controls}>
-            <IconButton
-              aria-label="Back along the route"
-              onClick={() => setIndex((index) => index - 1)}
-              disabled={playing || index <= 0}
-            >
-              <FastRewindIcon />
-            </IconButton>
-            <IconButton
-              aria-label={playing ? 'Pause' : 'Play the route'}
-              onClick={() => setPlaying(!playing)}
-              disabled={index >= positions.length - 1}
-            >
-              {playing ? <PauseIcon /> : <PlayArrowIcon />}
-            </IconButton>
-            <IconButton
-              aria-label="Forward along the route"
-              onClick={() => setIndex((index) => index + 1)}
-              disabled={playing || index >= positions.length - 1}
-            >
-              <FastForwardIcon />
-            </IconButton>
-            <Typography variant="caption">
-              {formatTime(positions[index].fixTime, 'seconds')}
-            </Typography>
-          </div>
+          <Typography variant="caption" noWrap sx={{ flex: 'none' }}>
+            {formatTime(positions[index].fixTime, 'time')}
+          </Typography>
         </Paper>
       )}
       {appView && asked && !loading && !loaded && (
@@ -345,9 +341,7 @@ const ReplayPage = () => {
           </div>
         </Paper>
       </div>
-      {loaded && !showCard && !appView && (
-        <ReplayObdCard positions={positions} index={index} />
-      )}
+      {loaded && !showCard && !appView && <ReplayObdCard positions={positions} index={index} />}
       {showCard && index < positions.length && (
         <StatusCard
           deviceId={selectedDeviceId}
