@@ -26,6 +26,7 @@ import BackIcon from '../common/components/BackIcon';
 import fetchOrThrow from '../common/util/fetchOrThrow';
 import MapOverlay from '../map/overlay/MapOverlay';
 import ReplayObdCard from './ReplayObdCard';
+import useAppView from '../common/util/useAppView';
 
 const useStyles = makeStyles()((theme) => ({
   root: {
@@ -44,6 +45,28 @@ const useStyles = makeStyles()((theme) => ({
       width: '100%',
       margin: 0,
     },
+  },
+  /* OURS: INSIDE THE PHONE APP (useAppView) the page is one trip's route, opened by the app from
+     its History screen with the device and the times in the address. The app has its own title,
+     back button and figures, so this is the map and a strip to move along the route, at the
+     bottom where it does not cover the start of the ride. */
+  appStrip: {
+    position: 'fixed',
+    zIndex: 3,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    margin: theme.spacing(1),
+    padding: theme.spacing(0.5, 2, 0.5),
+  },
+  appNote: {
+    position: 'fixed',
+    zIndex: 3,
+    left: 0,
+    right: 0,
+    top: '40%',
+    textAlign: 'center',
+    padding: theme.spacing(0, 3),
   },
   title: {
     flexGrow: 1,
@@ -81,6 +104,7 @@ const ReplayPage = () => {
   const { classes } = useStyles();
   const navigate = useNavigate();
   const timerRef = useRef();
+  const appView = useAppView();
 
   const [searchParams] = useSearchParams();
 
@@ -94,6 +118,8 @@ const ReplayPage = () => {
   const to = searchParams.get('to');
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
+  // OURS: asked and answered, whatever the answer. The app's view says so when a trip has no route.
+  const [asked, setAsked] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [downloadAnchor, setDownloadAnchor] = useState(null);
 
@@ -168,6 +194,7 @@ const ReplayPage = () => {
         setFilterOpen(false);
       } finally {
         setLoading(false);
+        setAsked(true);
       }
     },
     [t],
@@ -196,7 +223,52 @@ const ReplayPage = () => {
       </MapView>
       <MapScale />
       <MapCamera positions={positions} />
-      <div className={classes.sidebar}>
+      {appView && loaded && (
+        <Paper className={classes.appStrip} elevation={3}>
+          <Slider
+            className={classes.slider}
+            max={positions.length - 1}
+            step={null}
+            marks={positions.map((_, index) => ({ value: index }))}
+            value={index}
+            onChange={(_, index) => setIndex(index)}
+          />
+          <div className={classes.controls}>
+            <IconButton
+              aria-label="Back along the route"
+              onClick={() => setIndex((index) => index - 1)}
+              disabled={playing || index <= 0}
+            >
+              <FastRewindIcon />
+            </IconButton>
+            <IconButton
+              aria-label={playing ? 'Pause' : 'Play the route'}
+              onClick={() => setPlaying(!playing)}
+              disabled={index >= positions.length - 1}
+            >
+              {playing ? <PauseIcon /> : <PlayArrowIcon />}
+            </IconButton>
+            <IconButton
+              aria-label="Forward along the route"
+              onClick={() => setIndex((index) => index + 1)}
+              disabled={playing || index >= positions.length - 1}
+            >
+              <FastForwardIcon />
+            </IconButton>
+            <Typography variant="caption">
+              {formatTime(positions[index].fixTime, 'seconds')}
+            </Typography>
+          </div>
+        </Paper>
+      )}
+      {appView && asked && !loading && !loaded && (
+        <Typography className={classes.appNote} color="textSecondary">
+          No route for this trip
+        </Typography>
+      )}
+      {/* OURS: hidden in the app, not removed: the filter inside is what reads the address and
+          asks for the route. */}
+      <div className={classes.sidebar} style={appView ? { display: 'none' } : undefined}>
         <Paper elevation={3} square>
           <Toolbar>
             <IconButton edge="start" sx={{ mr: 2 }} onClick={() => navigate(-1)}>
@@ -273,7 +345,9 @@ const ReplayPage = () => {
           </div>
         </Paper>
       </div>
-      {loaded && !showCard && <ReplayObdCard positions={positions} index={index} />}
+      {loaded && !showCard && !appView && (
+        <ReplayObdCard positions={positions} index={index} />
+      )}
       {showCard && index < positions.length && (
         <StatusCard
           deviceId={selectedDeviceId}
