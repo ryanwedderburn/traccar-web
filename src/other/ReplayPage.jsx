@@ -1,5 +1,14 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { IconButton, Menu, MenuItem, Paper, Slider, Toolbar, Typography } from '@mui/material';
+import {
+  GlobalStyles,
+  IconButton,
+  Menu,
+  MenuItem,
+  Paper,
+  Slider,
+  Toolbar,
+  Typography,
+} from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
 import TuneIcon from '@mui/icons-material/Tune';
 import DownloadIcon from '@mui/icons-material/Download';
@@ -31,7 +40,14 @@ import useAppView from '../common/util/useAppView';
 /* OURS: the app's strip, and the room the camera leaves for it and for the map's own buttons on
    the right, in CSS pixels. */
 const APP_STRIP_HEIGHT = 44;
-const APP_ROUTE_PADDING = { top: 28, left: 28, right: 64, bottom: APP_STRIP_HEIGHT + 8 + 28 };
+// The top leaves room for the marker and the time written over it.
+const APP_ROUTE_PADDING = { top: 64, left: 28, right: 64, bottom: APP_STRIP_HEIGHT + 8 + 28 };
+// The speed key and the scale sit in the map's bottom corners: lifted clear of the strip.
+const APP_MAP_CORNERS = {
+  '.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right': {
+    bottom: APP_STRIP_HEIGHT + 8,
+  },
+};
 
 const useStyles = makeStyles()((theme) => ({
   root: {
@@ -234,6 +250,7 @@ const ReplayPage = () => {
       </MapView>
       <MapScale />
       <MapCamera positions={positions} padding={appView ? APP_ROUTE_PADDING : undefined} />
+      {appView && loaded && <GlobalStyles styles={APP_MAP_CORNERS} />}
       {appView && loaded && (
         <Paper className={classes.appStrip} elevation={3}>
           <IconButton
