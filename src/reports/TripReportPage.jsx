@@ -97,12 +97,13 @@ const TripReportPage = () => {
   const [selectedItem, setSelectedItem] = useState(null);
   const [route, setRoute] = useState(null);
 
-  /* OURS: a person can take a trip of their own out of this report and the app's History, and put it
-     back. Nothing is deleted. The server says which devices' trips are theirs to remove. */
+  /* OURS: a person can take a trip of their own out of this report and the app's History, and restore
+     it. Nothing is deleted. The server says which devices' trips are theirs to remove. */
   const [ownDevices, setOwnDevices] = useState([]);
   const [removedTrips, setRemovedTrips] = useState([]);
   const [removing, setRemoving] = useState(null);
   const [showRemoved, setShowRemoved] = useState(false);
+  const [restoring, setRestoring] = useState(null);
   const lastFilterRef = useRef(null);
 
   const loadRemoved = useCallback(async () => {
@@ -193,8 +194,9 @@ const TripReportPage = () => {
     await loadRemoved();
   });
 
-  const onPutBack = useCatchCallback(
+  const onRestore = useCatchCallback(
     async (id) => {
+      setRestoring(null);
       await fetchOrThrow('/api/reports/trips/restore', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -398,8 +400,7 @@ const TripReportPage = () => {
             <DialogTitle>Remove this trip?</DialogTitle>
             <DialogContent>
               <DialogContentText>
-                It leaves this report and History in the app. You can put it back from Removed
-                trips.
+                It leaves this report and History in the app. You can restore it from Removed trips.
               </DialogContentText>
             </DialogContent>
             <DialogActions>
@@ -407,6 +408,18 @@ const TripReportPage = () => {
               <Button color="error" onClick={onRemove}>
                 Remove
               </Button>
+            </DialogActions>
+          </Dialog>
+          <Dialog open={Boolean(restoring)} onClose={() => setRestoring(null)}>
+            <DialogTitle>Restore this trip?</DialogTitle>
+            <DialogContent>
+              <DialogContentText>
+                It goes back into this report and History in the app.
+              </DialogContentText>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setRestoring(null)}>Cancel</Button>
+              <Button onClick={() => onRestore(restoring.id)}>Restore</Button>
             </DialogActions>
           </Dialog>
           <Dialog open={showRemoved} onClose={() => setShowRemoved(false)} fullWidth maxWidth="xs">
@@ -422,8 +435,8 @@ const TripReportPage = () => {
                     key={trip.id}
                     disableGutters
                     secondaryAction={
-                      <Button size="small" onClick={() => onPutBack(trip.id)}>
-                        Put back
+                      <Button size="small" onClick={() => setRestoring(trip)}>
+                        Restore
                       </Button>
                     }
                   >
