@@ -40,8 +40,9 @@ import useAppView from '../common/util/useAppView';
 /* OURS: the app's strip, and the room the camera leaves for it and for the map's own buttons on
    the right, in CSS pixels. */
 const APP_STRIP_HEIGHT = 44;
-// The top leaves room for the marker and the time written over it.
-const APP_ROUTE_PADDING = { top: 64, left: 28, right: 64, bottom: APP_STRIP_HEIGHT + 8 + 28 };
+// The top and the left leave room for the marker and the time written over it, which is centred
+// on the marker and about 110 wide.
+const APP_ROUTE_PADDING = { top: 64, left: 64, right: 64, bottom: APP_STRIP_HEIGHT + 8 + 28 };
 // The speed key and the scale sit in the map's bottom corners: lifted clear of the strip.
 const APP_MAP_CORNERS = {
   '.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right': {
