@@ -1,8 +1,26 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useTheme } from '@mui/material/styles';
-import { IconButton, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  IconButton,
+  List,
+  ListItem,
+  ListItemText,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  Tooltip,
+} from '@mui/material';
+import DeleteIcon from '@mui/icons-material/Delete';
 import GpsFixedIcon from '@mui/icons-material/GpsFixed';
 import LocationSearchingIcon from '@mui/icons-material/LocationSearching';
 import RouteIcon from '@mui/icons-material/Route';
@@ -79,6 +97,33 @@ const TripReportPage = () => {
   const [selectedItem, setSelectedItem] = useState(null);
   const [route, setRoute] = useState(null);
 
+  /* OURS: a person can take a trip of their own out of this report and the app's History, and put it
+     back. Nothing is deleted. The server says which devices' trips are theirs to remove. */
+  const [ownDevices, setOwnDevices] = useState([]);
+  const [removedTrips, setRemovedTrips] = useState([]);
+  const [removing, setRemoving] = useState(null);
+  const [showRemoved, setShowRemoved] = useState(false);
+  const lastFilterRef = useRef(null);
+
+  const loadRemoved = useCallback(async () => {
+    try {
+      const response = await fetch('/api/reports/trips/removed', {
+        headers: { Accept: 'application/json' },
+      });
+      if (response.ok) {
+        const answer = await response.json();
+        setOwnDevices(answer.deviceIds ?? []);
+        setRemovedTrips(answer.trips ?? []);
+      }
+    } catch {
+      // The report works without it; only the remove control is missing.
+    }
+  }, []);
+
+  useEffect(() => {
+    loadRemoved();
+  }, [loadRemoved]);
+
   const createMarkers = () => [
     {
       latitude: selectedItem.startLat,
@@ -113,6 +158,7 @@ const TripReportPage = () => {
   );
 
   const onShow = useCatchCallback(async ({ deviceIds, groupIds, from, to }) => {
+    lastFilterRef.current = { deviceIds, groupIds, from, to };
     const query = new URLSearchParams({ from, to });
     deviceIds.forEach((deviceId) => query.append('deviceId', deviceId));
     groupIds.forEach((groupId) => query.append('groupId', groupId));
@@ -126,6 +172,47 @@ const TripReportPage = () => {
       setLoading(false);
     }
   }, []);
+
+  const onRemove = useCatch(async () => {
+    const item = removing;
+    setRemoving(null);
+    await fetchOrThrow('/api/reports/trips/remove', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        deviceId: item.deviceId,
+        startTime: item.startTime,
+        endTime: item.endTime,
+        distance: item.distance,
+      }),
+    });
+    if (selectedItem === item) {
+      setSelectedItem(null);
+    }
+    setItems((current) => current.filter((it) => it !== item));
+    await loadRemoved();
+  });
+
+  const onPutBack = useCatchCallback(
+    async (id) => {
+      await fetchOrThrow('/api/reports/trips/restore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      await loadRemoved();
+      if (lastFilterRef.current) {
+        await onShow(lastFilterRef.current);
+      }
+    },
+    [loadRemoved, onShow],
+  );
+
+  useEffect(() => {
+    if (showRemoved && !removedTrips.length) {
+      setShowRemoved(false);
+    }
+  }, [showRemoved, removedTrips.length]);
 
   const onExport = useCatch(async () => {
     const sheets = new Map();
@@ -277,6 +364,17 @@ const TripReportPage = () => {
                         <IconButton size="small" onClick={() => navigateToReplay(item)}>
                           <RouteIcon fontSize="small" />
                         </IconButton>
+                        {ownDevices.includes(item.deviceId) && (
+                          <Tooltip title="Remove trip">
+                            <IconButton
+                              size="small"
+                              aria-label="Remove trip"
+                              onClick={() => setRemoving(item)}
+                            >
+                              <DeleteIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell>{devices[item.deviceId].name}</TableCell>
@@ -291,6 +389,56 @@ const TripReportPage = () => {
             </TableBody>
           </Table>
           {pagination}
+          {removedTrips.length > 0 && (
+            <Button size="small" sx={{ m: 1 }} onClick={() => setShowRemoved(true)}>
+              {`Removed trips (${removedTrips.length})`}
+            </Button>
+          )}
+          <Dialog open={Boolean(removing)} onClose={() => setRemoving(null)}>
+            <DialogTitle>Remove this trip?</DialogTitle>
+            <DialogContent>
+              <DialogContentText>
+                It leaves this report and History in the app. You can put it back from Removed
+                trips.
+              </DialogContentText>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setRemoving(null)}>Cancel</Button>
+              <Button color="error" onClick={onRemove}>
+                Remove
+              </Button>
+            </DialogActions>
+          </Dialog>
+          <Dialog open={showRemoved} onClose={() => setShowRemoved(false)} fullWidth maxWidth="xs">
+            <DialogTitle>Removed trips</DialogTitle>
+            <DialogContent>
+              <DialogContentText>
+                Removed trips are left out of this report and History in the app. Nothing is
+                deleted.
+              </DialogContentText>
+              <List dense>
+                {removedTrips.map((trip) => (
+                  <ListItem
+                    key={trip.id}
+                    disableGutters
+                    secondaryAction={
+                      <Button size="small" onClick={() => onPutBack(trip.id)}>
+                        Put back
+                      </Button>
+                    }
+                  >
+                    <ListItemText
+                      primary={`${formatTime(trip.start, 'minutes')} · ${formatDistance(trip.distanceM, distanceUnit, t)}`}
+                      secondary={trip.device.name}
+                    />
+                  </ListItem>
+                ))}
+              </List>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setShowRemoved(false)}>Close</Button>
+            </DialogActions>
+          </Dialog>
         </div>
       </div>
     </PageLayout>
