@@ -1,8 +1,28 @@
-import { useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useTheme } from '@mui/material/styles';
-import { IconButton, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  IconButton,
+  List,
+  ListItem,
+  ListItemText,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  Tooltip,
+} from '@mui/material';
+import DeleteIcon from '@mui/icons-material/Delete';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import GpsFixedIcon from '@mui/icons-material/GpsFixed';
 import LocationSearchingIcon from '@mui/icons-material/LocationSearching';
 import RouteIcon from '@mui/icons-material/Route';
@@ -79,6 +99,47 @@ const TripReportPage = () => {
   const [selectedItem, setSelectedItem] = useState(null);
   const [route, setRoute] = useState(null);
 
+  /* OURS: a person can take a trip of their own out of this report and the app's History, and restore
+     it. Nothing is deleted. The server says which devices' trips are theirs to remove. */
+  const [ownDevices, setOwnDevices] = useState([]);
+  const [removedTrips, setRemovedTrips] = useState([]);
+  const [removing, setRemoving] = useState(null);
+  const [showRemoved, setShowRemoved] = useState(false);
+  const [restoring, setRestoring] = useState(null);
+  const lastFilterRef = useRef(null);
+
+  /* OURS: a ride more than one of the person's own devices recorded is one row, as in the app's
+     History (Ryan, 16 Dec 2026). The row carries the lead device's distance and speeds; opening it
+     shows each device's own figures, with its own map and route. */
+  const [opened, setOpened] = useState([]);
+  const toggleOpened = (key) =>
+    setOpened((current) =>
+      current.includes(key) ? current.filter((it) => it !== key) : [...current, key],
+    );
+  const deviceNames = (item) =>
+    item.parts?.length
+      ? item.parts.map((part) => devices[part.deviceId].name).join(' + ')
+      : devices[item.deviceId].name;
+
+  const loadRemoved = useCallback(async () => {
+    try {
+      const response = await fetch('/api/reports/trips/removed', {
+        headers: { Accept: 'application/json' },
+      });
+      if (response.ok) {
+        const answer = await response.json();
+        setOwnDevices(answer.deviceIds ?? []);
+        setRemovedTrips(answer.trips ?? []);
+      }
+    } catch {
+      // The report works without it; only the remove control is missing.
+    }
+  }, []);
+
+  useEffect(() => {
+    loadRemoved();
+  }, [loadRemoved]);
+
   const createMarkers = () => [
     {
       latitude: selectedItem.startLat,
@@ -113,6 +174,7 @@ const TripReportPage = () => {
   );
 
   const onShow = useCatchCallback(async ({ deviceIds, groupIds, from, to }) => {
+    lastFilterRef.current = { deviceIds, groupIds, from, to };
     const query = new URLSearchParams({ from, to });
     deviceIds.forEach((deviceId) => query.append('deviceId', deviceId));
     groupIds.forEach((groupId) => query.append('groupId', groupId));
@@ -126,6 +188,51 @@ const TripReportPage = () => {
       setLoading(false);
     }
   }, []);
+
+  const onRemove = useCatch(async () => {
+    const item = removing;
+    setRemoving(null);
+    // A combined ride goes as one: every device's part of it is removed.
+    for (const part of item.parts?.length ? item.parts : [item]) {
+      await fetchOrThrow('/api/reports/trips/remove', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceId: part.deviceId,
+          startTime: part.startTime,
+          endTime: part.endTime,
+          distance: part.distance,
+        }),
+      });
+    }
+    if (selectedItem === item || item.parts?.includes(selectedItem)) {
+      setSelectedItem(null);
+    }
+    setItems((current) => current.filter((it) => it !== item));
+    await loadRemoved();
+  });
+
+  const onRestore = useCatchCallback(
+    async (id) => {
+      setRestoring(null);
+      await fetchOrThrow('/api/reports/trips/restore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      await loadRemoved();
+      if (lastFilterRef.current) {
+        await onShow(lastFilterRef.current);
+      }
+    },
+    [loadRemoved, onShow],
+  );
+
+  useEffect(() => {
+    if (showRemoved && !removedTrips.length) {
+      setShowRemoved(false);
+    }
+  }, [showRemoved, removedTrips.length]);
 
   const onExport = useCatch(async () => {
     const sheets = new Map();
@@ -262,28 +369,89 @@ const TripReportPage = () => {
             <TableBody>
               {!loading ? (
                 pagedItems.map((item) => (
-                  <TableRow key={item.startPositionId}>
-                    <TableCell className={classes.columnAction} padding="none">
-                      <div className={classes.columnActionContainer}>
-                        {selectedItem === item ? (
-                          <IconButton size="small" onClick={() => setSelectedItem(null)}>
-                            <GpsFixedIcon fontSize="small" />
+                  <Fragment key={item.startPositionId}>
+                    <TableRow>
+                      <TableCell className={classes.columnAction} padding="none">
+                        <div className={classes.columnActionContainer}>
+                          {selectedItem === item ? (
+                            <IconButton size="small" onClick={() => setSelectedItem(null)}>
+                              <GpsFixedIcon fontSize="small" />
+                            </IconButton>
+                          ) : (
+                            <IconButton size="small" onClick={() => setSelectedItem(item)}>
+                              <LocationSearchingIcon fontSize="small" />
+                            </IconButton>
+                          )}
+                          <IconButton size="small" onClick={() => navigateToReplay(item)}>
+                            <RouteIcon fontSize="small" />
                           </IconButton>
-                        ) : (
-                          <IconButton size="small" onClick={() => setSelectedItem(item)}>
-                            <LocationSearchingIcon fontSize="small" />
-                          </IconButton>
-                        )}
-                        <IconButton size="small" onClick={() => navigateToReplay(item)}>
-                          <RouteIcon fontSize="small" />
-                        </IconButton>
-                      </div>
-                    </TableCell>
-                    <TableCell>{devices[item.deviceId].name}</TableCell>
-                    {columns.map((key) => (
-                      <TableCell key={key}>{formatValue(item, key)}</TableCell>
-                    ))}
-                  </TableRow>
+                          {item.parts?.length > 0 && (
+                            <Tooltip title="Recorded by">
+                              <IconButton
+                                size="small"
+                                aria-label={
+                                  opened.includes(item.startPositionId)
+                                    ? 'Hide each device'
+                                    : 'Show each device'
+                                }
+                                onClick={() => toggleOpened(item.startPositionId)}
+                              >
+                                {opened.includes(item.startPositionId) ? (
+                                  <ExpandLessIcon fontSize="small" />
+                                ) : (
+                                  <ExpandMoreIcon fontSize="small" />
+                                )}
+                              </IconButton>
+                            </Tooltip>
+                          )}
+                          {ownDevices.includes(item.deviceId) && (
+                            <Tooltip title="Remove trip">
+                              <IconButton
+                                size="small"
+                                aria-label="Remove trip"
+                                onClick={() => setRemoving(item)}
+                              >
+                                <DeleteIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>{deviceNames(item)}</TableCell>
+                      {columns.map((key) => (
+                        <TableCell key={key}>{formatValue(item, key)}</TableCell>
+                      ))}
+                    </TableRow>
+                    {opened.includes(item.startPositionId) &&
+                      item.parts?.map((part) => (
+                        <TableRow
+                          key={`${item.startPositionId}-${part.deviceId}`}
+                          data-testid="trip-part"
+                          sx={{ '& td': { color: 'text.secondary' } }}
+                        >
+                          <TableCell className={classes.columnAction} padding="none">
+                            <div className={classes.columnActionContainer}>
+                              {selectedItem === part ? (
+                                <IconButton size="small" onClick={() => setSelectedItem(null)}>
+                                  <GpsFixedIcon fontSize="small" />
+                                </IconButton>
+                              ) : (
+                                <IconButton size="small" onClick={() => setSelectedItem(part)}>
+                                  <LocationSearchingIcon fontSize="small" />
+                                </IconButton>
+                              )}
+                              <IconButton size="small" onClick={() => navigateToReplay(part)}>
+                                <RouteIcon fontSize="small" />
+                              </IconButton>
+                            </div>
+                          </TableCell>
+                          <TableCell sx={{ pl: 4 }}>{devices[part.deviceId].name}</TableCell>
+                          {columns.map((key) => (
+                            <TableCell key={key}>{formatValue(part, key)}</TableCell>
+                          ))}
+                        </TableRow>
+                      ))}
+                  </Fragment>
                 ))
               ) : (
                 <TableShimmer columns={columns.length + 2} startAction />
@@ -291,6 +459,67 @@ const TripReportPage = () => {
             </TableBody>
           </Table>
           {pagination}
+          {removedTrips.length > 0 && (
+            <Button size="small" sx={{ m: 1 }} onClick={() => setShowRemoved(true)}>
+              {`Removed trips (${removedTrips.length})`}
+            </Button>
+          )}
+          <Dialog open={Boolean(removing)} onClose={() => setRemoving(null)}>
+            <DialogTitle>Remove this trip?</DialogTitle>
+            <DialogContent>
+              <DialogContentText>
+                It leaves this report and History in the app. You can restore it from Removed trips.
+              </DialogContentText>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setRemoving(null)}>Cancel</Button>
+              <Button color="error" onClick={onRemove}>
+                Remove
+              </Button>
+            </DialogActions>
+          </Dialog>
+          <Dialog open={Boolean(restoring)} onClose={() => setRestoring(null)}>
+            <DialogTitle>Restore this trip?</DialogTitle>
+            <DialogContent>
+              <DialogContentText>
+                It goes back into this report and History in the app.
+              </DialogContentText>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setRestoring(null)}>Cancel</Button>
+              <Button onClick={() => onRestore(restoring.id)}>Restore</Button>
+            </DialogActions>
+          </Dialog>
+          <Dialog open={showRemoved} onClose={() => setShowRemoved(false)} fullWidth maxWidth="xs">
+            <DialogTitle>Removed trips</DialogTitle>
+            <DialogContent>
+              <DialogContentText>
+                Removed trips are left out of this report and History in the app. Nothing is
+                deleted.
+              </DialogContentText>
+              <List dense>
+                {removedTrips.map((trip) => (
+                  <ListItem
+                    key={trip.id}
+                    disableGutters
+                    secondaryAction={
+                      <Button size="small" onClick={() => setRestoring(trip)}>
+                        Restore
+                      </Button>
+                    }
+                  >
+                    <ListItemText
+                      primary={`${formatTime(trip.start, 'minutes')} · ${formatDistance(trip.distanceM, distanceUnit, t)}`}
+                      secondary={trip.device.name}
+                    />
+                  </ListItem>
+                ))}
+              </List>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setShowRemoved(false)}>Close</Button>
+            </DialogActions>
+          </Dialog>
         </div>
       </div>
     </PageLayout>
