@@ -115,7 +115,8 @@ const MainMap = ({
         <PoiMap />
         <MapRuler positions={markerPositions} onActiveChange={setRulerActive} />
         {/* Only present while a rider is being watched - see the component. */}
-        {followUi && <MapLocateFollowed />}
+        {/* Not inside the phone app: it asks the web view for the phone's own location. */}
+        {followUi && !appView && <MapLocateFollowed />}
         {!features.disableEvents && (
           <MapNotification enabled={eventsAvailable} onClick={onEventsClick} />
         )}

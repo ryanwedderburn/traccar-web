@@ -21,6 +21,10 @@ const { reducer, actions } = createSlice({
     toggle(state, action) {
       state.deviceId = state.deviceId === action.payload ? null : action.payload;
     },
+    /* OURS: follow exactly this device, whatever was followed before (the app's device list). */
+    set(state, action) {
+      state.deviceId = action.payload;
+    },
     clear(state) {
       state.deviceId = null;
     },
