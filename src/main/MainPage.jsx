@@ -28,6 +28,7 @@ import useEventDays from '../common/util/useEventDays';
 import useTools from '../common/util/useTools';
 import RaceOpsPane from './RaceOpsPane';
 import useAppView from '../common/util/useAppView';
+import AppDeviceList from './AppDeviceList';
 
 const MainMap = lazy(() => import('./MainMap'));
 
@@ -382,6 +383,8 @@ const MainPage = () => {
           <MainMap {...mapProps} />
         </Suspense>
       )}
+      {/* Inside the phone app: a way to pick one device by name and keep the map on it. */}
+      {appView && <AppDeviceList />}
       {/* Inside the phone app the sidebar is left out whole: the search row, the Favourites
           and All toggles, the list and the bottom bar. The app has its own. */}
       {!appView && (
