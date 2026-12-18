@@ -111,7 +111,7 @@ const MapView = ({ children }) => {
     }
     updateReadyValue(false);
     map.coordinateSystem = style.coordinateSystem;
-    map.setStyle(style.style, { diff: false });
+    map.setStyle(style.style, { diff: false, transformStyle: style.transformStyle });
     map.setTransformRequest(style.transformRequest);
     let timeoutId;
     const waiting = () => {

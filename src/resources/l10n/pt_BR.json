@@ -421,6 +421,7 @@
     "mapOpenFreeMap": "OpenFreeMap",
     "mapLocationIqStreets": "LocationIQ Ruas",
     "mapLocationIqDark": "LocationIQ Dark",
+    "mapLocationIqDim": "LocationIQ Dim",
     "mapLocationIqKey": "LocationIQ Token de Acesso",
     "mapTomTomBasic": "TomTom Basic",
     "mapTomTomFlow": "TomTom Fluxo de Tráfego",

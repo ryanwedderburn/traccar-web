@@ -421,6 +421,7 @@
     "mapOpenFreeMap": "OpenFreeMap",
     "mapLocationIqStreets": "LocationIQ kadut",
     "mapLocationIqDark": "LocationIQ tumma",
+    "mapLocationIqDim": "LocationIQ Dim",
     "mapLocationIqKey": "LocationIQ pääsyavain",
     "mapTomTomBasic": "TomTom perus",
     "mapTomTomFlow": "TomTom liikenne",

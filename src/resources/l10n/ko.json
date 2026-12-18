@@ -421,6 +421,7 @@
     "mapOpenFreeMap": "OpenFreeMap",
     "mapLocationIqStreets": "LocationIQ 도로 지도",
     "mapLocationIqDark": "LocationIQ Dark",
+    "mapLocationIqDim": "LocationIQ Dim",
     "mapLocationIqKey": "LocationIQ 액세스 토큰",
     "mapTomTomBasic": "톰톰 기본 지도",
     "mapTomTomFlow": "톰톰 교통정보 지도",

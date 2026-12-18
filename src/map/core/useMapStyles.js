@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useTranslation } from '../../common/components/LocalizationProvider';
 import { useAttributePreference } from '../../common/util/preferences';
+import { dimStyle } from './dimStyle';
 
 const styleCustom = ({ tiles, minZoom, maxZoom, attribution }) => {
   const source = {
@@ -60,6 +61,13 @@ export default () => {
         id: 'locationIqDark',
         title: t('mapLocationIqDark'),
         style: `https://tiles.locationiq.com/v3/dark/vector.json?key=${locationIqKey}`,
+        available: true,
+      },
+      {
+        id: 'locationIqDim',
+        title: t('mapLocationIqDim'),
+        style: `https://tiles.locationiq.com/v3/dark/vector.json?key=${locationIqKey}`,
+        transformStyle: dimStyle,
         available: true,
       },
       {

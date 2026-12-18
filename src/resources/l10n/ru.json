@@ -421,6 +421,7 @@
     "mapOpenFreeMap": "OpenFreeMap",
     "mapLocationIqStreets": "LocationIQ улицы",
     "mapLocationIqDark": "LocationIQ Темный",
+    "mapLocationIqDim": "LocationIQ Dim",
     "mapLocationIqKey": "LocationIQ токен доступа",
     "mapTomTomBasic": "TomTom простое",
     "mapTomTomFlow": "TomTom движение потока",
