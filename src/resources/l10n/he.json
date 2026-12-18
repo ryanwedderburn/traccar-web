@@ -421,6 +421,7 @@
     "mapOpenFreeMap": "מפת OpenFreeMap",
     "mapLocationIqStreets": "מפת LocationIQ Streets",
     "mapLocationIqDark": "מפת LocationIQ Dark",
+    "mapLocationIqDim": "LocationIQ Dim",
     "mapLocationIqKey": "LocationIQ Access Token",
     "mapTomTomBasic": "מפת TomTom Basic",
     "mapTomTomFlow": "שכבת TomTom Traffic Flow",
