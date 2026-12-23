@@ -756,6 +756,8 @@ const StatusCard = ({
   // and someone following a rider sees the live position only, with no history behind it.
   const appScoped = Boolean(user.attributes?.appScoped);
   const liveOnly = Boolean(device?.attributes?.liveOnly);
+  // A member's tracker shared without its readings: nothing for the telemetry dash to show.
+  const noTelemetry = Boolean(device?.attributes?.noTelemetry);
 
   const positionAttributes = usePositionAttributes(t);
   const positionItems = useAttributePreference(
@@ -939,7 +941,7 @@ const StatusCard = ({
                       disabled={!position}
                     />
                   )}
-                  {dashboards && !liveOnly && (
+                  {dashboards && !liveOnly && !noTelemetry && (
                     <ActionButton
                       classes={classes}
                       icon={<ShowChartIcon />}
